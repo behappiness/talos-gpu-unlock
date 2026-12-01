@@ -1,0 +1,77 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: behappiness <botilovasz@gmail.com>
+Date: Tue, 1 Dec 2026 13:10:03 +0100
+Subject: [PATCH 1/2] nvidia-open-gpu-kernel-modules-production: build the P2P
+ patched source
+
+aikitoria/open-gpu-kernel-modules branch 615.71.09-p2p (NVIDIA 615.71.09 plus P2P over PCIe BAR1 for consumer GPUs). Built from the full source tree so the patched RM core in src/ is compiled, instead of the redist archive's prebuilt nv-kernel.o_binary.
+---
+ Pkgfile                                       |  5 +++++
+ .../production/pkg.yaml                       | 22 +++++++------------
+ 2 files changed, 13 insertions(+), 14 deletions(-)
+
+diff --git a/Pkgfile b/Pkgfile
+index 81baabb..75d42fb 100644
+--- a/Pkgfile
++++ b/Pkgfile
+@@ -239,6 +239,11 @@ vars:
+   nvidia_driver_production_amd64_sha256: 93e0487897e843be767a3d259dffea8ac32dffff846e83df8d3abbf30be754ae
+   nvidia_driver_production_amd64_sha512: a7cb28e9025218ea72bb868b3927f5ef08f790a9427de13db2678c3488dce689c6dde788f1162eeb809d99b43ee3b44ebe8688c63033a481d8973b328189d274
+ 
++  # aikitoria/open-gpu-kernel-modules, branch 615.71.09-p2p: NVIDIA 615.71.09 with the P2P patch
++  nvidia_open_p2p_ref: c8bff5400e2fc8bda4cb9a141fb596aad607a35f
++  nvidia_open_p2p_sha256: 0dd75a817ad7e9989f59144f293ee969dc85a3e8ad28793fa271f0d329e92aeb
++  nvidia_open_p2p_sha512: 74d7e482c3ebfc04bb8d2839e54f5320f4f3bfe2705bcc9b01f8d24da301d697d83688a9c8e60dee8b77eb5572571bf384fc21960574ea25f612ff9e94c82a0b
++
+   # renovate: datasource=github-releases depName=vmware/open-vmdk
+   open_vmdk_version: v0.3.13
+   open_vmdk_sha256: d7f24103ece5e32420a583db697be86d74e54a1869d88ed5acdc47b03314e5b6
+diff --git a/nvidia-open-gpu-kernel-modules/production/pkg.yaml b/nvidia-open-gpu-kernel-modules/production/pkg.yaml
+index dac1b6d..1345035 100644
+--- a/nvidia-open-gpu-kernel-modules/production/pkg.yaml
++++ b/nvidia-open-gpu-kernel-modules/production/pkg.yaml
+@@ -7,17 +7,11 @@ dependencies:
+   - image: "{{ .LLVM_IMAGE }}:{{ .TOOLS_REV }}"
+ steps:
+   - sources:
+-    # {{ if eq .ARCH "aarch64" }} This in fact is YAML comment, but Go templating instruction is evaluated by bldr
+-      - url: https://developer.download.nvidia.com/compute/nvidia-driver/redist/nvidia_driver/linux-sbsa/nvidia_driver-linux-sbsa-{{ .nvidia_driver_production_version }}-archive.tar.xz
+-        destination: nvidia.tar.xz
+-        sha256: "{{ .nvidia_driver_production_arm64_sha256 }}"
+-        sha512: "{{ .nvidia_driver_production_arm64_sha512 }}"
+-    # {{ else }} This in fact is YAML comment, but Go templating instruction is evaluated by bldr
+-      - url: https://developer.download.nvidia.com/compute/nvidia-driver/redist/nvidia_driver/linux-x86_64/nvidia_driver-linux-x86_64-{{ .nvidia_driver_production_version }}-archive.tar.xz
+-        destination: nvidia.tar.xz
+-        sha256: "{{ .nvidia_driver_production_amd64_sha256 }}"
+-        sha512: "{{ .nvidia_driver_production_amd64_sha512 }}"
+-    # {{ end }} This in fact is YAML comment, but Go templating instruction is evaluated by bldr
++      # The full open source tree with the P2P patch, so the RM core (src/) is built too.
++      - url: https://github.com/aikitoria/open-gpu-kernel-modules/archive/{{ .nvidia_open_p2p_ref }}.tar.gz
++        destination: nvidia.tar.gz
++        sha256: "{{ .nvidia_open_p2p_sha256 }}"
++        sha512: "{{ .nvidia_open_p2p_sha512 }}"
+       - url: https://github.com/NVIDIA/gdrcopy/archive/refs/tags/{{ .gdrcopy_version }}.tar.gz
+         destination: gdrcopy.tar.gz
+         sha256: "{{ .gdrcopy_sha256 }}"
+@@ -32,7 +26,7 @@ steps:
+     prepare:
+       - |
+         mkdir -p /nvidia-driver
+-        tar xf nvidia.tar.xz -C /nvidia-driver --strip-components=1
++        tar xf nvidia.tar.gz -C /nvidia-driver --strip-components=1
+       - |
+         mkdir -p /gdrcopy
+         tar xf gdrcopy.tar.gz -C /gdrcopy --strip-components=1
+@@ -41,10 +35,10 @@ steps:
+         tar xf gds-nvidia-fs.tar.gz -C /gds-nvidia-fs --strip-components=1
+     build:
+       - |
+-        cd /nvidia-driver/kernel-open
++        cd /nvidia-driver
+ 
+         # Explicitly specify LLVM binutils for ThinLTO compatibility, https://github.com/NVIDIA/open-gpu-kernel-modules/issues/214
+-        make LD=ld.lld OBJDUMP=llvm-objdump -j $(nproc) SYSSRC=/src
++        make modules LD=ld.lld OBJDUMP=llvm-objdump -j $(nproc) SYSSRC=/src
+       - |
+         cd /gdrcopy/src/gdrdrv
+         # Build the kernel module with NVIDIA driver sources and kernel 6.12 compatibility flags

@@ -1,0 +1,110 @@
+# Builds ghcr.io/<repo>/installer:<talos>-<tree>: Talos at the pinned pkgs/extensions submodules plus
+# patches/, with gpu-unlock and NVIDIA's open modules carrying the P2P patch. All images are private:
+# the gpu-unlock firmware is extracted from an NVIDIA release. The daily run only watches for a new
+# Talos release and opens an issue; moving to it is a manual bump (README).
+name: build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: "41 5 * * *"
+
+permissions:
+  contents: read
+  packages: write
+  issues: write
+
+concurrency:
+  group: build
+  cancel-in-progress: false
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  PREFIX: ghcr.io/${{ github.repository }}
+
+jobs:
+  build:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+
+      - name: Apply the patches
+        id: base
+        run: |
+          # The extensions submodule sits on a Talos release tag; the shallow checkout has no tags.
+          talos=$(git ls-remote --tags https://github.com/siderolabs/extensions.git | awk -v c="$(git -C extensions rev-parse HEAD)" '$1 == c {sub("refs/tags/", "", $2); sub(/\^\{\}$/, "", $2); print $2}')
+          echo "talos=$talos" >> "$GITHUB_OUTPUT"
+          echo "tag=$talos-$(git rev-parse --short=10 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for repo in pkgs extensions; do
+            git -C "$repo" am --3way "$PWD"/patches/"$repo"/*.patch
+          done
+
+      # The kernel build tree and the images need more than the runner's free disk.
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+
+      - name: Log in to GHCR
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx create --use --name bldr > /dev/null
+
+      - name: Build the kernel modules
+        env:
+          TAG: ${{ steps.base.outputs.tag }}
+        run: |
+          make -C pkgs gpu-unlock-pkg nvidia-open-gpu-kernel-modules-production-pkg \
+            PLATFORM=linux/amd64 REGISTRY=ghcr.io USERNAME="$GITHUB_REPOSITORY" TAG="$TAG" PUSH=true
+
+      - name: Build the system extensions
+        env:
+          TAG: ${{ steps.base.outputs.tag }}
+        run: |
+          make -C extensions gpu-unlock nvidia-open-gpu-kernel-modules-production nvidia-container-toolkit-production \
+            PLATFORM=linux/amd64 REGISTRY=ghcr.io USERNAME="$GITHUB_REPOSITORY" ABBREV_TAG="$TAG" PUSH=true \
+            PKGS_PREFIX="$PREFIX" PKGS="$TAG"
+
+      - name: Build the installer
+        env:
+          TALOS: ${{ steps.base.outputs.talos }}
+          TAG: ${{ steps.base.outputs.tag }}
+        run: |
+          docker create --name official "ghcr.io/siderolabs/extensions:$TALOS" none > /dev/null
+          docker cp official:/image-digests official-digests
+          args=()
+          for name in amd-ucode amdgpu iscsi-tools util-linux-tools; do
+            args+=(--system-extension-image "$(grep -E "/$name:" official-digests)")
+          done
+          for name in gpu-unlock nvidia-open-gpu-kernel-modules-production nvidia-container-toolkit-production; do
+            args+=(--system-extension-image "$(jq -r '"\(."image.name" | split(",")[0])@\(."containerimage.digest")"' "extensions/_out/$name.metadata.json")")
+          done
+          # module.sig_enforce: Talos's default; our modules are unsigned (CONFIG_MODULE_SIG_FORCE is off).
+          docker run --rm -v "$PWD/_out:/out" -v "$HOME/.docker/config.json:/root/.docker/config.json:ro" \
+            "ghcr.io/siderolabs/imager:$TALOS" installer --arch amd64 "${args[@]}" \
+            --extra-kernel-arg amd_iommu=on --extra-kernel-arg iommu=pt --extra-kernel-arg=-module.sig_enforce
+          skopeo copy --quiet docker-archive:_out/installer-amd64.tar "docker://$PREFIX/installer:$TAG"
+          echo "Installer: \`$PREFIX/installer:$TAG\`" >> "$GITHUB_STEP_SUMMARY"
+
+  watch:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+      - name: Open an issue for a new Talos release
+        run: |
+          current=$(git ls-remote --tags https://github.com/siderolabs/extensions.git | awk -v c="$(git -C extensions rev-parse HEAD)" '$1 == c {sub("refs/tags/", "", $2); sub(/\^\{\}$/, "", $2); print $2}')
+          latest=$(gh api repos/siderolabs/talos/releases/latest --jq .tag_name)
+          [ "$current" = "$latest" ] && exit 0
+          title="Talos $latest is out (built on $current)"
+          gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number --jq '.[0].number' | grep -q . && exit 0
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" \
+            --body "Move the submodules to $latest (README, Updating) and rebuild."

@@ -1,0 +1,6 @@
+[submodule "pkgs"]
+	path = pkgs
+	url = https://github.com/siderolabs/pkgs.git
+[submodule "extensions"]
+	path = extensions
+	url = https://github.com/siderolabs/extensions.git

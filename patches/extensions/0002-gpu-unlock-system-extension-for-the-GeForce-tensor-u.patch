@@ -1,0 +1,88 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: behappiness <botilovasz@gmail.com>
+Date: Tue, 1 Dec 2026 13:11:04 +0100
+Subject: [PATCH 2/2] gpu-unlock: system extension for the GeForce tensor
+ unlock
+
+Ships gpu-unlock-pkg (module in extras/, firmware under /usr/lib/firmware/gpu-unlock). Loaded with targets= it unlocks the cards before nvidia binds them; the module is unsigned, so the image needs -module.sig_enforce.
+---
+ Makefile                              |  1 +
+ drivers/gpu-unlock/manifest.yaml.tmpl | 12 ++++++++++++
+ drivers/gpu-unlock/pkg.yaml           | 26 ++++++++++++++++++++++++++
+ drivers/gpu-unlock/vars.yaml          |  3 +++
+ 4 files changed, 42 insertions(+)
+ create mode 100644 drivers/gpu-unlock/manifest.yaml.tmpl
+ create mode 100644 drivers/gpu-unlock/pkg.yaml
+ create mode 100644 drivers/gpu-unlock/vars.yaml
+
+diff --git a/Makefile b/Makefile
+index 0cbb100..9a0dbed 100644
+--- a/Makefile
++++ b/Makefile
+@@ -86,6 +86,7 @@ TARGETS += dvb-m88ds3103
+ TARGETS += ecr-credential-provider
+ TARGETS += fuse3
+ TARGETS += gasket-driver
++TARGETS += gpu-unlock
+ TARGETS += gpio-pinctrl
+ TARGETS += glibc
+ TARGETS += gvisor
+diff --git a/drivers/gpu-unlock/manifest.yaml.tmpl b/drivers/gpu-unlock/manifest.yaml.tmpl
+new file mode 100644
+index 0000000..878631c
+--- /dev/null
++++ b/drivers/gpu-unlock/manifest.yaml.tmpl
+@@ -0,0 +1,12 @@
++version: v1alpha1
++metadata:
++  name: gpu-unlock
++  version: "{{ .VERSION }}"
++  author: behappiness
++  description: |
++    [{{ .TIER }}] gpu-unlock (github.com/Zagitta/gpu-unlock) kernel module and firmware built against a specific Talos version.
++    Lifts the GeForce half-rate FP16/BF16/TF32 tensor cap before the nvidia driver binds; does nothing unless
++    loaded with targets=. The module is unsigned: needs the kernel argument -module.sig_enforce.
++  compatibility:
++    talos:
++      version: ">= v1.14.0"
+diff --git a/drivers/gpu-unlock/pkg.yaml b/drivers/gpu-unlock/pkg.yaml
+new file mode 100644
+index 0000000..0b4549c
+--- /dev/null
++++ b/drivers/gpu-unlock/pkg.yaml
+@@ -0,0 +1,26 @@
++name: gpu-unlock
++variant: scratch
++shell: /bin/bash
++dependencies:
++  - stage: base
++  # The pkgs version for a particular release of Talos as defined in
++  # https://github.com/siderolabs/talos/blob/<talos version>/pkg/machinery/gendata/data/pkgs
++  - image: "{{ .BUILD_ARG_PKGS_PREFIX }}/gpu-unlock-pkg:{{ .BUILD_ARG_PKGS }}"
++steps:
++  - install:
++      - |
++        mkdir -p /rootfs/usr/lib
++        cp -R /usr/lib/modules /usr/lib/firmware /rootfs/usr/lib/
++        mkdir -p /rootfs/usr/local/share
++        cp -R /usr/share/licenses /rootfs/usr/local/share/
++    test:
++      - |
++        mkdir -p /extensions-validator-rootfs
++        cp -r /rootfs/ /extensions-validator-rootfs/rootfs
++        cp /pkg/manifest.yaml /extensions-validator-rootfs/manifest.yaml
++        /extensions-validator validate --rootfs=/extensions-validator-rootfs --pkg-name="${PKG_NAME}"
++finalize:
++  - from: /rootfs
++    to: /rootfs
++  - from: /pkg/manifest.yaml
++    to: /
+diff --git a/drivers/gpu-unlock/vars.yaml b/drivers/gpu-unlock/vars.yaml
+new file mode 100644
+index 0000000..8304828
+--- /dev/null
++++ b/drivers/gpu-unlock/vars.yaml
+@@ -0,0 +1,3 @@
++# update with gpu_unlock_ref in the pkgs Pkgfile
++VERSION: "7eb51bc-{{ .BUILD_ARG_ABBREV_TAG }}"
++TIER: "extra"
