@@ -31,9 +31,13 @@ archive, which does not exist for 615.78.08.
 
 ## Output
 
-All under `ghcr.io/behappiness/talos-gpu-unlock/` and private (the firmware is NVIDIA's):
-`installer:<talos>-<tree>`, the system extensions it carries, and the two `*-pkg` images.
-`<tree>` is this repository's tree hash, so a tag names exactly one input.
+All under `ghcr.io/behappiness/talos-gpu-unlock/`, public: `installer:<talos>-<tree>`, the system
+extensions it carries, and the two `*-pkg` images. `<tree>` is this repository's tree hash, so a tag names
+exactly one input. The gpu-unlock firmware in them is unchanged NVIDIA binaries with NVIDIA's license
+alongside, as the driver license's section 1.1(d) requires for open source OS kernels; gpu-unlock itself
+claims no redistribution approval (its `firmware/NOTICE.md`).
+
+The build cache is kept in the Actions cache (`mode=max`), so only a Talos bump recompiles the kernel.
 
 The installer is the official extensions `amd-ucode`, `amdgpu`, `iscsi-tools` and `util-linux-tools`, these
 three, and the kernel arguments `amd_iommu=on iommu=pt -module.sig_enforce`. Talos enforces module signatures

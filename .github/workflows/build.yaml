@@ -1,7 +1,7 @@
 # Builds ghcr.io/<repo>/installer:<talos>-<tree>: Talos at the pinned pkgs/extensions submodules plus
-# patches/, with gpu-unlock and NVIDIA's open modules carrying the P2P patch. All images are private:
-# the gpu-unlock firmware is extracted from an NVIDIA release. The daily run only watches for a new
-# Talos release and opens an issue; moving to it is a manual bump (README).
+# patches/, with gpu-unlock and NVIDIA's open modules carrying the P2P patch. The build cache lives in the
+# Actions cache, so only a Talos bump recompiles the kernel. The daily run only watches for a new Talos
+# release and opens an issue; moving to it is a manual bump (README).
 name: build
 
 on:
@@ -56,12 +56,17 @@ jobs:
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker buildx create --use --name bldr > /dev/null
 
+      # Exposes the Actions cache API to the buildx cache below.
+      - uses: crazy-max/ghaction-github-runtime@04d248b84655b509d8c44dc1d6f990c879747487 # v4.0.0
+
+      # mode=max keeps the kernel-build stage, the one that takes hours.
       - name: Build the kernel modules
         env:
           TAG: ${{ steps.base.outputs.tag }}
         run: |
           make -C pkgs gpu-unlock-pkg nvidia-open-gpu-kernel-modules-production-pkg \
-            PLATFORM=linux/amd64 REGISTRY=ghcr.io USERNAME="$GITHUB_REPOSITORY" TAG="$TAG" PUSH=true
+            PLATFORM=linux/amd64 REGISTRY=ghcr.io USERNAME="$GITHUB_REPOSITORY" TAG="$TAG" PUSH=true \
+            CI_ARGS="--cache-from=type=gha,scope=pkgs --cache-to=type=gha,scope=pkgs,mode=max"
 
       - name: Build the system extensions
         env:
@@ -69,7 +74,8 @@ jobs:
         run: |
           make -C extensions gpu-unlock nvidia-open-gpu-kernel-modules-production nvidia-container-toolkit-production \
             PLATFORM=linux/amd64 REGISTRY=ghcr.io USERNAME="$GITHUB_REPOSITORY" ABBREV_TAG="$TAG" PUSH=true \
-            PKGS_PREFIX="$PREFIX" PKGS="$TAG"
+            PKGS_PREFIX="$PREFIX" PKGS="$TAG" \
+            CI_ARGS="--cache-from=type=gha,scope=extensions --cache-to=type=gha,scope=extensions,mode=max"
 
       - name: Build the installer
         env:
