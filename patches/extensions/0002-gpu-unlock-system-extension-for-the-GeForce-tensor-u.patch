@@ -16,10 +16,10 @@ Ships gpu-unlock-pkg (module in extras/, firmware under /usr/lib/firmware/gpu-un
  create mode 100644 drivers/gpu-unlock/vars.yaml
 
 diff --git a/Makefile b/Makefile
-index 0cbb100..9a0dbed 100644
+index eaf16f4..cd527f3 100644
 --- a/Makefile
 +++ b/Makefile
-@@ -86,6 +86,7 @@ TARGETS += dvb-m88ds3103
+@@ -88,6 +88,7 @@ TARGETS += dvb-m88ds3103
  TARGETS += ecr-credential-provider
  TARGETS += fuse3
  TARGETS += gasket-driver

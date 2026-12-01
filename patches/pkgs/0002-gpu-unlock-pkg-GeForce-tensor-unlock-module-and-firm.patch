@@ -13,10 +13,10 @@ Zagitta/gpu-unlock built against the Talos kernel, plus the firmware its Makefil
  create mode 100644 gpu-unlock/vars.yaml
 
 diff --git a/Makefile b/Makefile
-index 5bba964..d19d02b 100644
+index 7b7ff5e..697c1f7 100644
 --- a/Makefile
 +++ b/Makefile
-@@ -135,6 +135,7 @@ TARGETS += kernel
+@@ -136,6 +136,7 @@ TARGETS += kernel
  TARGETS += drbd-pkg
  TARGETS += ena-pkg
  TARGETS += gasket-driver-pkg
