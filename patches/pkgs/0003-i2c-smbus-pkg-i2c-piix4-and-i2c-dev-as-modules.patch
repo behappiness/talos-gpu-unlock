@@ -1,0 +1,65 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Botond Lovasz <botilovasz@gmail.com>
+Date: Tue, 1 Dec 2026 23:37:15 +0100
+Subject: [PATCH] i2c-smbus-pkg: i2c-piix4 and i2c-dev as modules
+
+Both drivers are in-tree but off in the Talos kernel config. Built from
+the same kernel source, so OpenRGB can reach the DIMMs' RGB controllers
+on the AMD chipset's SMBus.
+---
+ Makefile           |  1 +
+ i2c-smbus/pkg.yaml | 33 +++++++++++++++++++++++++++++++++
+ 2 files changed, 34 insertions(+)
+ create mode 100644 i2c-smbus/pkg.yaml
+
+diff --git a/Makefile b/Makefile
+index 697c1f7..dd7421d 100644
+--- a/Makefile
++++ b/Makefile
+@@ -138,6 +138,7 @@ TARGETS += ena-pkg
+ TARGETS += gasket-driver-pkg
+ TARGETS += gpu-unlock-pkg
+ TARGETS += hailort-pkg
++TARGETS += i2c-smbus-pkg
+ TARGETS += mellanox-mstflint-pkg
+ TARGETS += nvidia-open-gpu-kernel-modules-lts-pkg
+ TARGETS += nvidia-open-gpu-kernel-modules-production-pkg
+diff --git a/i2c-smbus/pkg.yaml b/i2c-smbus/pkg.yaml
+new file mode 100644
+index 0000000..edb51d6
+--- /dev/null
++++ b/i2c-smbus/pkg.yaml
+@@ -0,0 +1,33 @@
++# i2c-piix4 (the AMD chipset's SMBus, where the DIMMs sit) and i2c-dev (/dev/i2c-*), both in-tree but off in
++# the Talos kernel config: built from the same kernel source as modules, for OpenRGB.
++name: i2c-smbus-pkg
++variant: scratch
++shell: /bin/bash
++dependencies:
++  - stage: base
++  - stage: kernel-build
++  - image: "{{ .LLVM_IMAGE }}:{{ .TOOLS_REV }}"
++steps:
++  - env:
++      LLVM: 1
++    prepare:
++      - |
++        mkdir -p /i2c-smbus
++        cp /src/drivers/i2c/i2c-dev.c /src/drivers/i2c/busses/i2c-piix4.c /src/drivers/i2c/busses/i2c-piix4.h /i2c-smbus/
++        echo 'obj-m := i2c-dev.o i2c-piix4.o' > /i2c-smbus/Kbuild
++    build:
++      - |
++        make -C /src M=/i2c-smbus LD=ld.lld OBJDUMP=llvm-objdump -j $(nproc) modules
++    install:
++      - |
++        KVER=$(cat /src/include/config/kernel.release)
++        mkdir -p /rootfs/usr/lib/modules/${KVER}/
++        cp /src/modules.order /src/modules.builtin /src/modules.builtin.modinfo /rootfs/usr/lib/modules/${KVER}/
++
++        make -C /src M=/i2c-smbus modules_install INSTALL_MOD_PATH=/rootfs/usr INSTALL_MOD_DIR=extras INSTALL_MOD_STRIP=1
++    test:
++      - |
++        fhs-validator /rootfs
++finalize:
++  - from: /rootfs
++    to: /

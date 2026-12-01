@@ -1,0 +1,12 @@
+version: v1alpha1
+metadata:
+  name: openrgb
+  version: "1.1"
+  author: behappiness
+  description: |
+    OpenRGB 1.1 (codeberg.org/OpenRGB/OpenRGB) as a one-shot service at boot: runs `openrgb` with the arguments
+    in OPENRGB_ARGS from the machine's ExtensionServiceConfig (e.g. -d "<device>" -m off). Needs /dev/i2c-* for
+    SMBus devices such as DIMMs: the i2c-smbus extension with i2c_piix4 and i2c_dev loaded.
+  compatibility:
+    talos:
+      version: ">= v1.14.0"

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Daily watcher: for each input with a newer upstream version, push bump/<input>-<version> with the pin,
 # checksums and re-applied patches, open a PR (GitHub emails the owner) and start its build. If the
-# patches no longer apply, it opens an issue instead. Inputs: Talos, aikitoria's P2P branches, gpu-unlock.
+# patches no longer apply, it opens an issue instead. Inputs: Talos, aikitoria's P2P branches, gpu-unlock,
+# OpenRGB's Debian 13 package (openrgb/; its Debian base image stays pinned until OpenRGB moves).
 set -euo pipefail
 
 AIKI=aikitoria/open-gpu-kernel-modules
@@ -151,7 +152,28 @@ bump_gpu_unlock() {
   propose "bump/gpu-unlock-$version" "gpu-unlock $version (${ref:0:7})" "From $current_version (${current_ref:0:7}): $GITHUB_SERVER_URL/Zagitta/gpu-unlock/compare/$current_ref...$ref"
 }
 
+bump_openrgb() {
+  fresh
+  local release current version url s
+  release=$(curl -fsSL https://codeberg.org/api/v1/repos/OpenRGB/OpenRGB/releases/latest)
+  version=$(jq -r '.tag_name | sub("^release_"; "")' <<< "$release")
+  current=$(sed -n 's/^  version: "\(.*\)"$/\1/p' openrgb/manifest.yaml)
+  [ "$version" = "$current" ] && return
+  url=$(jq -r '.assets[].browser_download_url | select(test("_amd64_trixie_[0-9a-f]+[.]deb$"))' <<< "$release")
+  if [ -z "$url" ]; then
+    report "OpenRGB $version: no Debian 13 package in the release"
+    return
+  fi
+  s=$(sums "$url")
+  sed -i -e "s|--checksum=sha256:[0-9a-f]*|--checksum=sha256:${s% *}|" \
+    -e "s|https://codeberg.org/OpenRGB/OpenRGB/releases/download/[^ ]*[.]deb|$url|" openrgb/Dockerfile
+  sed -i -e "s/^  version: \".*\"$/  version: \"$version\"/" -e "s/OpenRGB [0-9.]* (codeberg/OpenRGB $version (codeberg/" \
+    openrgb/manifest.yaml
+  propose "bump/openrgb-$version" "OpenRGB $version" "From $current: https://codeberg.org/OpenRGB/OpenRGB/releases/tag/release_$version"
+}
+
 git fetch --quiet origin "$GITHUB_REF_NAME"
 bump_talos
 bump_p2p
 bump_gpu_unlock
+bump_openrgb

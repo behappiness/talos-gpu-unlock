@@ -1,6 +1,7 @@
 # build: ghcr.io/<repo>/installer:<talos>-<inputs>, Talos at the pinned pkgs/extensions submodules plus
-# patches/, with gpu-unlock and NVIDIA's open modules carrying the P2P patch. The build cache lives in the
-# Actions cache, so only a Talos bump recompiles the kernel; an installer that exists is not rebuilt.
+# patches/, with gpu-unlock, NVIDIA's open modules carrying the P2P patch, the i2c-smbus modules and OpenRGB
+# (openrgb/). The build cache lives in the Actions cache, so only a Talos bump recompiles the kernel; an
+# installer that exists is not rebuilt.
 # watch (daily): .github/watch.sh opens a PR for each newer input (Talos, P2P driver, gpu-unlock).
 name: build
 
@@ -48,8 +49,8 @@ jobs:
         run: |
           # The extensions submodule sits on a Talos release tag; the shallow checkout has no tags.
           talos=$(git ls-remote --tags https://github.com/siderolabs/extensions.git | awk -v c="$(git -C extensions rev-parse HEAD)" '$1 == c {sub("refs/tags/", "", $2); sub(/\^\{\}$/, "", $2); print $2}')
-          # Names the inputs only (submodule pins and patches/), so a docs or CI change rebuilds nothing.
-          tag=$talos-$(git ls-tree HEAD pkgs extensions patches | git hash-object --stdin | cut -c1-10)
+          # Names the inputs only (submodule pins, patches/, openrgb/), so a docs or CI change rebuilds nothing.
+          tag=$talos-$(git ls-tree HEAD pkgs extensions patches openrgb | git hash-object --stdin | cut -c1-10)
           echo "talos=$talos" >> "$GITHUB_OUTPUT"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           if docker buildx imagetools inspect "$PREFIX/installer:$tag" > /dev/null 2>&1; then
@@ -84,7 +85,7 @@ jobs:
         env:
           TAG: ${{ steps.base.outputs.tag }}
         run: |
-          make -C pkgs gpu-unlock-pkg nvidia-open-gpu-kernel-modules-production-pkg \
+          make -C pkgs gpu-unlock-pkg i2c-smbus-pkg nvidia-open-gpu-kernel-modules-production-pkg \
             PLATFORM=linux/amd64 REGISTRY=ghcr.io USERNAME="$GITHUB_REPOSITORY" TAG="$TAG" PUSH=true \
             CI_ARGS="--cache-from=type=gha,scope=pkgs --cache-to=type=gha,scope=pkgs,mode=max"
 
@@ -93,10 +94,19 @@ jobs:
         env:
           TAG: ${{ steps.base.outputs.tag }}
         run: |
-          make -C extensions gpu-unlock nvidia-open-gpu-kernel-modules-production nvidia-container-toolkit-production \
+          make -C extensions gpu-unlock i2c-smbus nvidia-open-gpu-kernel-modules-production nvidia-container-toolkit-production \
             PLATFORM=linux/amd64 REGISTRY=ghcr.io USERNAME="$GITHUB_REPOSITORY" ABBREV_TAG="$TAG" PUSH=true \
             PKGS_PREFIX="$PREFIX" PKGS="$TAG" \
             CI_ARGS="--cache-from=type=gha,scope=extensions --cache-to=type=gha,scope=extensions,mode=max"
+
+      - name: Build the OpenRGB extension
+        if: steps.base.outputs.exists != 'true'
+        env:
+          TAG: ${{ steps.base.outputs.tag }}
+        run: |
+          docker buildx build openrgb --platform linux/amd64 --push --tag "$PREFIX/openrgb:$TAG" \
+            --metadata-file openrgb.metadata.json \
+            --cache-from=type=gha,scope=openrgb --cache-to=type=gha,scope=openrgb,mode=max
 
       - name: Build the installer
         if: steps.base.outputs.exists != 'true'
@@ -110,8 +120,8 @@ jobs:
           for name in amd-ucode amdgpu iscsi-tools util-linux-tools; do
             args+=(--system-extension-image "$(grep -E "/$name:" official-digests)")
           done
-          for name in gpu-unlock nvidia-open-gpu-kernel-modules-production nvidia-container-toolkit-production; do
-            args+=(--system-extension-image "$(jq -r '"\(."image.name" | split(",")[0])@\(."containerimage.digest")"' "extensions/_out/$name.metadata.json")")
+          for metadata in extensions/_out/{gpu-unlock,i2c-smbus,nvidia-open-gpu-kernel-modules-production,nvidia-container-toolkit-production}.metadata.json openrgb.metadata.json; do
+            args+=(--system-extension-image "$(jq -r '"\(."image.name" | split(",")[0])@\(."containerimage.digest")"' "$metadata")")
           done
           # module.sig_enforce: Talos's default; our modules are unsigned (CONFIG_MODULE_SIG_FORCE is off).
           docker run --rm -v "$PWD/_out:/out" -v "$HOME/.docker/config.json:/root/.docker/config.json:ro" \
