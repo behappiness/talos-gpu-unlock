@@ -124,7 +124,17 @@ jobs:
     if: github.event_name == 'schedule' || inputs.watch
     runs-on: ubuntu-24.04
     steps:
+      # The watcher app, not GITHUB_TOKEN, pushes and opens the PRs: only then does GitHub run their build.
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: app
+        with:
+          client-id: ${{ vars.WATCHER_CLIENT_ID }}
+          private-key: ${{ secrets.WATCHER_PRIVATE_KEY }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: true
+          token: ${{ steps.app.outputs.token }}
       - run: .github/watch.sh
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
