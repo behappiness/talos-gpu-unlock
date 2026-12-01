@@ -23,8 +23,11 @@ It holds no Talos source of its own:
 |---|---|
 | pkgs 0001 | `nvidia-open-gpu-kernel-modules-production` builds aikitoria's `615.71.09-p2p` tree in full (the P2P patch touches the RM core in `src/`, which the redist archive only ships prebuilt). |
 | pkgs 0002 | `gpu-unlock-pkg`: the module built against the Talos kernel, plus the firmware gpu-unlock's own Makefile extracts from NVIDIA 610.43.03. |
-| extensions 0001 | `NVIDIA_DRIVER_PRODUCTION_VERSION` 615.71.09 with its checksums, so userspace matches the modules. |
+| extensions 0001 | `NVIDIA_DRIVER_PRODUCTION_VERSION` 615.71.09 with its checksums for the toolkit and the open-module extension, so userspace and labels match the modules. |
 | extensions 0002 | `gpu-unlock` system extension around `gpu-unlock-pkg`. |
+
+Every pinned value lives in a `vars.yaml` that the patches add next to the package (bldr lets the deepest
+`vars.yaml` win), never in a file Sidero edits, so Sidero's own version bumps do not conflict with a Talos bump.
 
 The driver is 615.71.09, not aikitoria's newest 615.78.08: Sidero's userspace recipe takes NVIDIA's redist
 archive, which does not exist for 615.78.08.

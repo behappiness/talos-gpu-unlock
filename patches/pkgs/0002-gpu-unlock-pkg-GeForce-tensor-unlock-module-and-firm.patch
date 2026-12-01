@@ -1,15 +1,16 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: behappiness <botilovasz@gmail.com>
-Date: Tue, 1 Dec 2026 13:10:03 +0100
+Date: Tue, 1 Dec 2026 13:35:08 +0100
 Subject: [PATCH 2/2] gpu-unlock-pkg: GeForce tensor unlock module and firmware
 
 Zagitta/gpu-unlock built against the Talos kernel, plus the firmware its Makefile extracts from NVIDIA 610.43.03. The module is unsigned, like any out-of-tree module built outside Talos's own pipeline.
 ---
- Makefile            |  1 +
- Pkgfile             | 10 +++++++++
- gpu-unlock/pkg.yaml | 50 +++++++++++++++++++++++++++++++++++++++++++++
- 3 files changed, 61 insertions(+)
+ Makefile             |  1 +
+ gpu-unlock/pkg.yaml  | 50 ++++++++++++++++++++++++++++++++++++++++++++
+ gpu-unlock/vars.yaml |  9 ++++++++
+ 3 files changed, 60 insertions(+)
  create mode 100644 gpu-unlock/pkg.yaml
+ create mode 100644 gpu-unlock/vars.yaml
 
 diff --git a/Makefile b/Makefile
 index 5bba964..d19d02b 100644
@@ -23,27 +24,6 @@ index 5bba964..d19d02b 100644
  TARGETS += hailort-pkg
  TARGETS += mellanox-mstflint-pkg
  TARGETS += nvidia-open-gpu-kernel-modules-lts-pkg
-diff --git a/Pkgfile b/Pkgfile
-index 75d42fb..2f48a51 100644
---- a/Pkgfile
-+++ b/Pkgfile
-@@ -244,6 +244,16 @@ vars:
-   nvidia_open_p2p_sha256: 0dd75a817ad7e9989f59144f293ee969dc85a3e8ad28793fa271f0d329e92aeb
-   nvidia_open_p2p_sha512: 74d7e482c3ebfc04bb8d2839e54f5320f4f3bfe2705bcc9b01f8d24da301d697d83688a9c8e60dee8b77eb5572571bf384fc21960574ea25f612ff9e94c82a0b
- 
-+  # Zagitta/gpu-unlock and the NVIDIA release its firmware is extracted from (its Makefile's NV)
-+  gpu_unlock_ref: 7eb51bccae0a0b7e599e084d971170e9a1e82d0c
-+  gpu_unlock_sha256: 48b08c2f487095939540d95c688087c644f77945c13d05dc7e7ea88bf8a90871
-+  gpu_unlock_sha512: 2520fb5cb67a8fda835dcd76822d057327bb2f0fef94f1286d4938d07340764260aadba13ec3c10cc25327ad2d47aa419b083ae5734362e0d423b70adc57a376
-+  gpu_unlock_nvidia_version: 610.43.03
-+  gpu_unlock_nvidia_source_sha256: 7e118923c7a23edc36114d63273a46e3e04e9af98695a42203e7ac2dfe9fc1dc
-+  gpu_unlock_nvidia_source_sha512: 8a950074005924b338873f3cbbefb698a6d8f9d0d609e65d3395a33063f9405f5beb42309f4d0ea4b4892853b52f45ffe8a8a8557fc9d5b4c5dd397bb34226d2
-+  gpu_unlock_nvidia_installer_sha256: e084451db730a6df29d3d74f655749c4d236e3c945f7d94b5205e84318fe2f90
-+  gpu_unlock_nvidia_installer_sha512: 0e82215fea5c9a4a4e474a3fcdd6eae5259560c5648b60fb691b5f13f9d8fa299c002c023e87df6d382c775c9bfe60172365a23c7c989e14b0f707f096e04808
-+
-   # renovate: datasource=github-releases depName=vmware/open-vmdk
-   open_vmdk_version: v0.3.13
-   open_vmdk_sha256: d7f24103ece5e32420a583db697be86d74e54a1869d88ed5acdc47b03314e5b6
 diff --git a/gpu-unlock/pkg.yaml b/gpu-unlock/pkg.yaml
 new file mode 100644
 index 0000000..d553261
@@ -100,3 +80,18 @@ index 0000000..d553261
 +finalize:
 +  - from: /rootfs
 +    to: /
+diff --git a/gpu-unlock/vars.yaml b/gpu-unlock/vars.yaml
+new file mode 100644
+index 0000000..6c28fb2
+--- /dev/null
++++ b/gpu-unlock/vars.yaml
+@@ -0,0 +1,9 @@
++# Zagitta/gpu-unlock and the NVIDIA release its firmware is extracted from (its Makefile's NV)
++gpu_unlock_ref: 7eb51bccae0a0b7e599e084d971170e9a1e82d0c
++gpu_unlock_sha256: 48b08c2f487095939540d95c688087c644f77945c13d05dc7e7ea88bf8a90871
++gpu_unlock_sha512: 2520fb5cb67a8fda835dcd76822d057327bb2f0fef94f1286d4938d07340764260aadba13ec3c10cc25327ad2d47aa419b083ae5734362e0d423b70adc57a376
++gpu_unlock_nvidia_version: 610.43.03
++gpu_unlock_nvidia_source_sha256: 7e118923c7a23edc36114d63273a46e3e04e9af98695a42203e7ac2dfe9fc1dc
++gpu_unlock_nvidia_source_sha512: 8a950074005924b338873f3cbbefb698a6d8f9d0d609e65d3395a33063f9405f5beb42309f4d0ea4b4892853b52f45ffe8a8a8557fc9d5b4c5dd397bb34226d2
++gpu_unlock_nvidia_installer_sha256: e084451db730a6df29d3d74f655749c4d236e3c945f7d94b5205e84318fe2f90
++gpu_unlock_nvidia_installer_sha512: 0e82215fea5c9a4a4e474a3fcdd6eae5259560c5648b60fb691b5f13f9d8fa299c002c023e87df6d382c775c9bfe60172365a23c7c989e14b0f707f096e04808

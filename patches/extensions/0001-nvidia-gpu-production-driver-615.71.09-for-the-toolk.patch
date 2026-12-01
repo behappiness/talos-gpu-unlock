@@ -1,0 +1,34 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: behappiness <botilovasz@gmail.com>
+Date: Tue, 1 Dec 2026 13:35:22 +0100
+Subject: [PATCH 1/2] nvidia-gpu: production driver 615.71.09 for the toolkit
+ and open modules
+
+Userspace and labels to match the P2P patched open modules (aikitoria 615.71.09-p2p), in new vars.yaml files that override nvidia-gpu/vars.yaml for these two subtrees only, so Sidero's own version bumps never conflict.
+---
+ nvidia-gpu/nvidia-container-toolkit/vars.yaml | 6 ++++++
+ nvidia-gpu/nvidia-modules/vars.yaml           | 2 ++
+ 2 files changed, 8 insertions(+)
+ create mode 100644 nvidia-gpu/nvidia-container-toolkit/vars.yaml
+ create mode 100644 nvidia-gpu/nvidia-modules/vars.yaml
+
+diff --git a/nvidia-gpu/nvidia-container-toolkit/vars.yaml b/nvidia-gpu/nvidia-container-toolkit/vars.yaml
+new file mode 100644
+index 0000000..cbcdfb9
+--- /dev/null
++++ b/nvidia-gpu/nvidia-container-toolkit/vars.yaml
+@@ -0,0 +1,6 @@
++# Userspace to match the P2P patched open modules (talos-gpu-unlock); overrides nvidia-gpu/vars.yaml here
++NVIDIA_DRIVER_PRODUCTION_VERSION: 615.71.09
++NVIDIA_PKGS_PRODUCTION_ARM64_SHA256: b753c8921e406b3ae2fbd1e4d684c4fca99eb09f145d0ae787cc79883c49e2fa
++NVIDIA_PKGS_PRODUCTION_ARM64_SHA512: bddedd5c76fcfaf082a7e0f509953646f17bb2b74e0e3c83cd7a3e1d7e303fc37d75b53af9091f020a7586ee97aa9310a13a96a3144c79ddcfdfd93bd777582c
++NVIDIA_PKGS_PRODUCTION_AMD64_SHA256: 8cd4b1fb55057db60342dd8e8f16a01f84486b46ab88185bfc19046a1e996772
++NVIDIA_PKGS_PRODUCTION_AMD64_SHA512: d809b1d42ebf52c0e61546da0e39d892ebb395a5ec48cfd5149959ef4c6b5763e2b5c99aa2d3e147a2f1756b57ff633248e57111c42fff4ce6df760ceb3bd1f4
+diff --git a/nvidia-gpu/nvidia-modules/vars.yaml b/nvidia-gpu/nvidia-modules/vars.yaml
+new file mode 100644
+index 0000000..4cbb82b
+--- /dev/null
++++ b/nvidia-gpu/nvidia-modules/vars.yaml
+@@ -0,0 +1,2 @@
++# The P2P patched open modules' driver version (talos-gpu-unlock); overrides nvidia-gpu/vars.yaml here
++NVIDIA_DRIVER_PRODUCTION_VERSION: 615.71.09

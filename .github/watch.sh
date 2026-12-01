@@ -29,12 +29,16 @@ talos_tag() {
     awk -v c="$(git -C extensions rev-parse HEAD)" '$1 == c {sub("refs/tags/", "", $2); sub(/\^\{\}$/, "", $2); print $2}' | head -1
 }
 
-# Re-applies patches/ to the submodule bases and rewrites them. Fails if a patch no longer applies.
+# Re-applies patches/ to the submodule bases and rewrites them. Fails, leaving the submodule clean, if a
+# patch no longer applies.
 reapply() {
   local repo base
   for repo in pkgs extensions; do
     base=$(git -C "$repo" rev-parse HEAD)
-    git -C "$repo" am --3way "$PWD"/patches/"$repo"/*.patch
+    if ! git -C "$repo" am --3way "$PWD"/patches/"$repo"/*.patch; then
+      git -C "$repo" am --abort
+      return 1
+    fi
     rm patches/"$repo"/*.patch
     git -C "$repo" format-patch --quiet --zero-commit --no-signature -o "$PWD/patches/$repo" "$base..HEAD"
     git -C "$repo" checkout --quiet "$base"
@@ -128,7 +132,6 @@ bump_gpu_unlock() {
   set_added "patches/pkgs/0002-*.patch" gpu_unlock_ref "$ref"
   set_added "patches/pkgs/0002-*.patch" gpu_unlock_sha256 "${s% *}"
   set_added "patches/pkgs/0002-*.patch" gpu_unlock_sha512 "${s#* }"
-  sed -i "s/^+VERSION: \"${current_ref:0:7}-/+VERSION: \"${ref:0:7}-/" patches/extensions/0002-*.patch
   # The NVIDIA release its firmware is extracted from (its Makefile's NV).
   current_nv=$(added "patches/pkgs/0002-*.patch" gpu_unlock_nvidia_version)
   nv=$(curl -fsSL "$raw/$ref/Makefile" | sed -n 's/^NV *:= *//p')
