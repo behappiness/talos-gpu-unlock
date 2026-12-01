@@ -31,9 +31,9 @@ archive, which does not exist for 615.78.08.
 
 ## Output
 
-All under `ghcr.io/behappiness/talos-gpu-unlock/`, public: `installer:<talos>-<tree>`, the system
-extensions it carries, and the two `*-pkg` images. `<tree>` is this repository's tree hash, so a tag names
-exactly one input. The gpu-unlock firmware in them is unchanged NVIDIA binaries with NVIDIA's license
+All under `ghcr.io/behappiness/talos-gpu-unlock/`, public: `installer:<talos>-<inputs>`, the system
+extensions it carries, and the two `*-pkg` images. `<inputs>` hashes the inputs (submodule pins and
+`patches/`), so a tag names exactly one input and a docs or CI change rebuilds nothing. The gpu-unlock firmware in them is unchanged NVIDIA binaries with NVIDIA's license
 alongside, as the driver license's section 1.1(d) requires for open source OS kernels; gpu-unlock itself
 claims no redistribution approval (its `firmware/NOTICE.md`).
 
@@ -49,9 +49,16 @@ at a time in name order, so it finishes before `nvidia` binds a card.
 
 ## Updating
 
-- **Talos release:** move both submodules (`extensions` to the release tag, `pkgs` to the ref in
-  `pkg/machinery/gendata/data/pkgs` of that Talos tag), re-apply the patches (`git am -3` in each submodule,
-  then `git format-patch --zero-commit --no-signature <base>..HEAD -o ../patches/<repo>`), push.
-- **Driver:** change the version and checksums in extensions 0001 and the ref and checksums in pkgs 0001
-  together; aikitoria publishes one branch per driver version, and the redist archive must exist for it.
-- **gpu-unlock:** the ref and checksums in pkgs 0002, and `VERSION` in extensions 0002.
+The daily `watch` job (`.github/watch.sh`) does it: for each input with a newer version it pushes a
+`bump/...` branch with the new pin, the checksums and the re-applied patches, opens a PR (GitHub emails
+the owner) and starts that branch's build. Merge once the build is green; the node then upgrades to the
+installer that build pushed. If the patches no longer apply, it opens an issue instead.
+
+| Input | Newer means | Changes |
+|---|---|---|
+| Talos | a new stable release | both submodules (`pkgs` to the ref in that tag's `pkg/machinery/gendata/data/pkgs`) |
+| P2P driver | aikitoria's newest `<version>-p2p` branch with an NVIDIA redist archive, or new commits on it | ref and checksums in pkgs 0001, version and checksums in extensions 0001 |
+| gpu-unlock | `VERSION` on its `main` | ref and checksums in pkgs 0002 (and the NVIDIA inputs if its `NV` moved), `VERSION` in extensions 0002 |
+
+By hand, e.g. after an issue: check out the new bases in the submodules, `git am -3` the patches, resolve,
+then `git format-patch --zero-commit --no-signature <base>..HEAD -o ../patches/<repo>` and push.

@@ -1,23 +1,30 @@
-# Builds ghcr.io/<repo>/installer:<talos>-<tree>: Talos at the pinned pkgs/extensions submodules plus
+# build: ghcr.io/<repo>/installer:<talos>-<inputs>, Talos at the pinned pkgs/extensions submodules plus
 # patches/, with gpu-unlock and NVIDIA's open modules carrying the P2P patch. The build cache lives in the
-# Actions cache, so only a Talos bump recompiles the kernel. The daily run only watches for a new Talos
-# release and opens an issue; moving to it is a manual bump (README).
+# Actions cache, so only a Talos bump recompiles the kernel; an installer that exists is not rebuilt.
+# watch (daily): .github/watch.sh opens a PR for each newer input (Talos, P2P driver, gpu-unlock).
 name: build
 
 on:
   push:
     branches: [main]
-  workflow_dispatch:
   schedule:
     - cron: "41 5 * * *"
+  workflow_dispatch:
+    inputs:
+      watch:
+        description: Run the watcher instead of a build
+        type: boolean
+        default: false
 
 permissions:
-  contents: read
+  contents: write
   packages: write
   issues: write
+  pull-requests: write
+  actions: write
 
 concurrency:
-  group: build
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'schedule' || inputs.watch }}
   cancel-in-progress: false
 
 env:
@@ -26,7 +33,7 @@ env:
 
 jobs:
   build:
-    if: github.event_name != 'schedule'
+    if: github.event_name != 'schedule' && !inputs.watch
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     steps:
@@ -39,8 +46,15 @@ jobs:
         run: |
           # The extensions submodule sits on a Talos release tag; the shallow checkout has no tags.
           talos=$(git ls-remote --tags https://github.com/siderolabs/extensions.git | awk -v c="$(git -C extensions rev-parse HEAD)" '$1 == c {sub("refs/tags/", "", $2); sub(/\^\{\}$/, "", $2); print $2}')
+          # Names the inputs only (submodule pins and patches/), so a docs or CI change rebuilds nothing.
+          tag=$talos-$(git ls-tree HEAD pkgs extensions patches | git hash-object --stdin | cut -c1-10)
           echo "talos=$talos" >> "$GITHUB_OUTPUT"
-          echo "tag=$talos-$(git rev-parse --short=10 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if docker buildx imagetools inspect "$PREFIX/installer:$tag" > /dev/null 2>&1; then
+            echo "$PREFIX/installer:$tag already exists" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
           for repo in pkgs extensions; do
@@ -49,18 +63,22 @@ jobs:
 
       # The kernel build tree and the images need more than the runner's free disk.
       - name: Free disk space
+        if: steps.base.outputs.exists != 'true'
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
 
       - name: Log in to GHCR
+        if: steps.base.outputs.exists != 'true'
         run: |
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker buildx create --use --name bldr > /dev/null
 
       # Exposes the Actions cache API to the buildx cache below.
-      - uses: crazy-max/ghaction-github-runtime@04d248b84655b509d8c44dc1d6f990c879747487 # v4.0.0
+      - if: steps.base.outputs.exists != 'true'
+        uses: crazy-max/ghaction-github-runtime@04d248b84655b509d8c44dc1d6f990c879747487 # v4.0.0
 
       # mode=max keeps the kernel-build stage, the one that takes hours.
       - name: Build the kernel modules
+        if: steps.base.outputs.exists != 'true'
         env:
           TAG: ${{ steps.base.outputs.tag }}
         run: |
@@ -69,6 +87,7 @@ jobs:
             CI_ARGS="--cache-from=type=gha,scope=pkgs --cache-to=type=gha,scope=pkgs,mode=max"
 
       - name: Build the system extensions
+        if: steps.base.outputs.exists != 'true'
         env:
           TAG: ${{ steps.base.outputs.tag }}
         run: |
@@ -78,6 +97,7 @@ jobs:
             CI_ARGS="--cache-from=type=gha,scope=extensions --cache-to=type=gha,scope=extensions,mode=max"
 
       - name: Build the installer
+        if: steps.base.outputs.exists != 'true'
         env:
           TALOS: ${{ steps.base.outputs.talos }}
           TAG: ${{ steps.base.outputs.tag }}
@@ -99,18 +119,10 @@ jobs:
           echo "Installer: \`$PREFIX/installer:$TAG\`" >> "$GITHUB_STEP_SUMMARY"
 
   watch:
-    if: github.event_name == 'schedule'
+    if: github.event_name == 'schedule' || inputs.watch
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: true
-      - name: Open an issue for a new Talos release
-        run: |
-          current=$(git ls-remote --tags https://github.com/siderolabs/extensions.git | awk -v c="$(git -C extensions rev-parse HEAD)" '$1 == c {sub("refs/tags/", "", $2); sub(/\^\{\}$/, "", $2); print $2}')
-          latest=$(gh api repos/siderolabs/talos/releases/latest --jq .tag_name)
-          [ "$current" = "$latest" ] && exit 0
-          title="Talos $latest is out (built on $current)"
-          gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number --jq '.[0].number' | grep -q . && exit 0
-          gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" \
-            --body "Move the submodules to $latest (README, Updating) and rebuild."
+      - run: .github/watch.sh
