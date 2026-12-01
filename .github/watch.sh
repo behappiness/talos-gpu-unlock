@@ -6,8 +6,9 @@ set -euo pipefail
 
 AIKI=aikitoria/open-gpu-kernel-modules
 REDIST=https://developer.download.nvidia.com/compute/nvidia-driver/redist/nvidia_driver
-git config --global user.name "github-actions[bot]"
-git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+bot="$APP_SLUG[bot]"
+git config --global user.name "$bot"
+git config --global user.email "$(gh api "users/$bot" --jq .id)+$bot@users.noreply.github.com"
 
 # "<sha256> <sha512>" of a download, streamed once.
 sums() {
@@ -62,7 +63,6 @@ propose() {
   git commit --quiet -m "$title" -m "$body"
   git push --quiet origin "HEAD:$branch"
   gh pr create --head "$branch" --base "$GITHUB_REF_NAME" --title "$title" --body "$body"
-  gh workflow run build.yaml --ref "$branch" # PRs opened by GITHUB_TOKEN start no workflows
 }
 
 report() {

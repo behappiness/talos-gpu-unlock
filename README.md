@@ -53,8 +53,8 @@ at a time in name order, so it finishes before `nvidia` binds a card.
 ## Updating
 
 The daily `watch` job (`.github/watch.sh`) does it: for each input with a newer version it pushes a
-`bump/...` branch with the new pin, the checksums and the re-applied patches, opens a PR (GitHub emails
-the owner) and starts that branch's build. Merge once the build is green; the node then upgrades to the
+`bump/...` branch with the new pin, the checksums and the re-applied patches, opens a PR as the watcher app (GitHub
+emails the owner), which runs the build. Merge once the build is green; the node then upgrades to the
 installer that build pushed. If the patches no longer apply, it opens an issue instead.
 
 | Input | Newer means | Changes |
