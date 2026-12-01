@@ -79,7 +79,9 @@ jobs:
       - if: steps.base.outputs.exists != 'true'
         uses: crazy-max/ghaction-github-runtime@04d248b84655b509d8c44dc1d6f990c879747487 # v4.0.0
 
-      # mode=max keeps the kernel-build stage, the one that takes hours.
+      # The build cache lives in GHCR, which every branch and PR reads (an Actions cache is per branch, so a PR
+      # recompiled the kernel the watcher's branch had cached); mode=max keeps the kernel-build stage, the one
+      # that takes hours. TEMPORARY: also reads the Actions cache the v1.14.7 build left on its branch.
       - name: Build the kernel modules
         if: steps.base.outputs.exists != 'true'
         env:
@@ -87,7 +89,7 @@ jobs:
         run: |
           make -C pkgs gpu-unlock-pkg i2c-smbus-pkg nvidia-open-gpu-kernel-modules-production-pkg \
             PLATFORM=linux/amd64 REGISTRY=ghcr.io USERNAME="$GITHUB_REPOSITORY" TAG="$TAG" PUSH=true \
-            CI_ARGS="--cache-from=type=gha,scope=pkgs --cache-to=type=gha,scope=pkgs,mode=max"
+            CI_ARGS="--cache-from=type=gha,scope=pkgs --cache-from=type=registry,ref=$PREFIX/cache:pkgs --cache-to=type=registry,ref=$PREFIX/cache:pkgs,mode=max,ignore-error=true"
 
       - name: Build the system extensions
         if: steps.base.outputs.exists != 'true'
@@ -97,7 +99,7 @@ jobs:
           make -C extensions gpu-unlock i2c-smbus nvidia-open-gpu-kernel-modules-production nvidia-container-toolkit-production \
             PLATFORM=linux/amd64 REGISTRY=ghcr.io USERNAME="$GITHUB_REPOSITORY" ABBREV_TAG="$TAG" PUSH=true \
             PKGS_PREFIX="$PREFIX" PKGS="$TAG" \
-            CI_ARGS="--cache-from=type=gha,scope=extensions --cache-to=type=gha,scope=extensions,mode=max"
+            CI_ARGS="--cache-from=type=gha,scope=extensions --cache-from=type=registry,ref=$PREFIX/cache:extensions --cache-to=type=registry,ref=$PREFIX/cache:extensions,mode=max,ignore-error=true"
 
       - name: Build the OpenRGB extension
         if: steps.base.outputs.exists != 'true'
@@ -106,7 +108,7 @@ jobs:
         run: |
           docker buildx build openrgb --platform linux/amd64 --push --tag "$PREFIX/openrgb:$TAG" \
             --metadata-file openrgb.metadata.json \
-            --cache-from=type=gha,scope=openrgb --cache-to=type=gha,scope=openrgb,mode=max
+            --cache-from=type=gha,scope=openrgb --cache-from=type=registry,ref=$PREFIX/cache:openrgb --cache-to=type=registry,ref=$PREFIX/cache:openrgb,mode=max,ignore-error=true
 
       - name: Build the installer
         if: steps.base.outputs.exists != 'true'
