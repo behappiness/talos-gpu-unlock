@@ -37,12 +37,18 @@ env:
 jobs:
   build:
     if: github.event_name != 'schedule' && !inputs.watch
-    runs-on: ubuntu-24.04
+    # The owner's runners (homelab k8s/arc-runners, 16 threads); a pull request from someone else's fork stays
+    # on GitHub's, since the homelab runner is privileged on the owner's node.
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-24.04' || 'homelab' }}
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: true
+
+      - name: Install what the homelab runner image lacks
+        if: runner.environment == 'self-hosted'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends make skopeo
 
       - name: Apply the patches
         id: base
@@ -64,9 +70,9 @@ jobs:
             git -C "$repo" am --3way "$PWD"/patches/"$repo"/*.patch
           done
 
-      # The kernel build tree and the images need more than the runner's free disk.
+      # The kernel build tree and the images need more than a GitHub runner's free disk.
       - name: Free disk space
-        if: steps.base.outputs.exists != 'true'
+        if: steps.base.outputs.exists != 'true' && runner.environment == 'github-hosted'
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
 
       - name: Log in to GHCR
@@ -124,7 +130,8 @@ jobs:
             args+=(--system-extension-image "$(jq -r '"\(."image.name" | split(",")[0])@\(."containerimage.digest")"' "$metadata")")
           done
           # module.sig_enforce: Talos's default; our modules are unsigned (CONFIG_MODULE_SIG_FORCE is off).
-          docker run --rm -v "$PWD/_out:/out" -v "$HOME/.docker/config.json:/root/.docker/config.json:ro" \
+          # Every image it pulls is public. Under Docker-in-Docker only the work directory is shared with dockerd.
+          docker run --rm -v "$PWD/_out:/out" \
             "ghcr.io/siderolabs/imager:$TALOS" installer --arch amd64 "${args[@]}" \
             --extra-kernel-arg amd_iommu=on --extra-kernel-arg iommu=pt --extra-kernel-arg=-module.sig_enforce
           skopeo copy --quiet docker-archive:_out/installer-amd64.tar "docker://$PREFIX/installer:$TAG"

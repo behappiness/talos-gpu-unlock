@@ -20,7 +20,7 @@ It holds no Talos source of its own:
 | `pkgs`, `extensions` | submodules: [siderolabs/pkgs](https://github.com/siderolabs/pkgs) and [siderolabs/extensions](https://github.com/siderolabs/extensions), pinned to what the Talos release uses |
 | `patches/pkgs`, `patches/extensions` | the changes, in `git am` order |
 | `openrgb/` | the OpenRGB extension: a Dockerfile (Debian 13 slim plus OpenRGB's official `.deb`, both pinned), its manifest and service |
-| `.github/workflows/build.yaml` | builds everything on push and PRs; a daily run opens a PR for each newer input |
+| `.github/workflows/build.yaml` | builds everything on push and PRs on the owner's homelab runner (PRs from other people's forks on GitHub's); a daily run opens a PR for each newer input |
 
 ## The patches
 
