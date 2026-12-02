@@ -2,7 +2,7 @@
 # Daily watcher: for each input with a newer upstream version, push bump/<input>-<version> with the pin,
 # checksums and re-applied patches, open a PR (GitHub emails the owner) and start its build. If the
 # patches no longer apply, it opens an issue instead. Inputs: Talos, aikitoria's P2P branches, gpu-unlock,
-# OpenRGB's Debian 13 package (openrgb/; its Debian base image stays pinned until OpenRGB moves).
+# OpenRGB's Debian 13 package and its hidapi-hotplug fork (openrgb/; the Debian base image stays pinned).
 set -euo pipefail
 
 AIKI=aikitoria/open-gpu-kernel-modules
@@ -152,24 +152,56 @@ bump_gpu_unlock() {
   propose "bump/gpu-unlock-$version" "gpu-unlock $version (${ref:0:7})" "From $current_version (${current_ref:0:7}): $GITHUB_SERVER_URL/Zagitta/gpu-unlock/compare/$current_ref...$ref"
 }
 
+# Repins one of openrgb/Dockerfile's packages: its ADD line, found by the URL's path, gets the new URL and sha256.
+pin_deb() {
+  local path=$1 url=$2 s
+  s=$(sums "$url")
+  sed -i "s|^ADD --checksum=sha256:[0-9a-f]* https://codeberg.org/OpenRGB/$path[^ ]* |ADD --checksum=sha256:${s% *} $url |" \
+    openrgb/Dockerfile
+}
+
+# The newest Codeberg release of an OpenRGB project: "<version> <release JSON>".
+latest_codeberg() {
+  local release
+  release=$(curl -fsSL "https://codeberg.org/api/v1/repos/OpenRGB/$1/releases/latest")
+  echo "$(jq -r --arg p "$2" '.tag_name | sub("^" + $p; "")' <<< "$release") $release"
+}
+
 bump_openrgb() {
   fresh
-  local release current version url s
-  release=$(curl -fsSL https://codeberg.org/api/v1/repos/OpenRGB/OpenRGB/releases/latest)
-  version=$(jq -r '.tag_name | sub("^release_"; "")' <<< "$release")
+  local latest version release current url
+  latest=$(latest_codeberg OpenRGB release_)
+  version=${latest%% *} release=${latest#* }
   current=$(sed -n 's/^  version: "\(.*\)"$/\1/p' openrgb/manifest.yaml)
   [ "$version" = "$current" ] && return
-  url=$(jq -r '.assets[].browser_download_url | select(test("_amd64_trixie_[0-9a-f]+[.]deb$"))' <<< "$release")
+  url=$(jq -r '.assets[].browser_download_url | select(test("/openrgb_[^/]*_amd64_trixie_[0-9a-f]+[.]deb$"))' <<< "$release")
   if [ -z "$url" ]; then
     report "OpenRGB $version: no Debian 13 package in the release"
     return
   fi
-  s=$(sums "$url")
-  sed -i -e "s|--checksum=sha256:[0-9a-f]*|--checksum=sha256:${s% *}|" \
-    -e "s|https://codeberg.org/OpenRGB/OpenRGB/releases/download/[^ ]*[.]deb|$url|" openrgb/Dockerfile
+  pin_deb "OpenRGB/releases/download/release_[^/]*/openrgb_" "$url"
   sed -i -e "s/^  version: \".*\"$/  version: \"$version\"/" -e "s/OpenRGB [0-9.]* (codeberg/OpenRGB $version (codeberg/" \
     openrgb/manifest.yaml
   propose "bump/openrgb-$version" "OpenRGB $version" "From $current: https://codeberg.org/OpenRGB/OpenRGB/releases/tag/release_$version"
+}
+
+# OpenRGB's hidapi fork, which its Debian package depends on and Debian does not carry.
+bump_hidapi() {
+  fresh
+  local latest version release current lib url
+  latest=$(latest_codeberg hidapi-hotplug hidapi-hotplug-)
+  version=${latest%% *} release=${latest#* }
+  current=$(sed -n 's|.*/hidapi-hotplug-\([0-9.]*\)/.*|\1|p' openrgb/Dockerfile | head -1)
+  [ "$version" = "$current" ] && return
+  for lib in libhidapi-hotplug-hidraw0 libhidapi-hotplug-libusb0; do
+    url=$(jq -r --arg l "$lib" '.assets[].browser_download_url | select(test("/" + $l + "_[^/]*_trixie_amd64[.]deb$"))' <<< "$release")
+    if [ -z "$url" ]; then
+      report "hidapi-hotplug $version: no Debian 13 $lib in the release"
+      return
+    fi
+    pin_deb "hidapi-hotplug/releases/download/[^/]*/$lib" "$url"
+  done
+  propose "bump/hidapi-hotplug-$version" "hidapi-hotplug $version" "From $current: https://codeberg.org/OpenRGB/hidapi-hotplug/releases/tag/hidapi-hotplug-$version"
 }
 
 git fetch --quiet origin "$GITHUB_REF_NAME"
@@ -177,3 +209,4 @@ bump_talos
 bump_p2p
 bump_gpu_unlock
 bump_openrgb
+bump_hidapi
