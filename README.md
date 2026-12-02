@@ -62,7 +62,11 @@ extensions it carries (`openrgb` included), and the `*-pkg` images. `<inputs>` h
 alongside, as the driver license's section 1.1(d) requires for open source OS kernels; gpu-unlock itself
 claims no redistribution approval (its `firmware/NOTICE.md`).
 
-The build cache is kept in the Actions cache (`mode=max`), so only a Talos bump recompiles the kernel.
+The build cache is kept in GHCR (`cache:pkgs`, `cache:extensions`, `cache:openrgb`, `mode=max`), which every
+branch and PR reads, so only a Talos bump recompiles the kernel, once. An Actions cache would be per branch: a PR
+could not read the kernel the watcher's branch had built. The builder runs without garbage collection: its
+default keeps ~10% of the disk, less than the kernel build stage, so each `make` target after the first compiled
+the kernel again.
 
 The installer is the official extensions `amd-ucode`, `amdgpu`, `iscsi-tools` and `util-linux-tools`, ours
 (`gpu-unlock`, `i2c-smbus`, the NVIDIA pair, `openrgb`), and the kernel arguments `amd_iommu=on iommu=pt -module.sig_enforce`. Talos enforces module signatures
