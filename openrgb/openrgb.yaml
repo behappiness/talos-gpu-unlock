@@ -17,8 +17,9 @@ container:
       destination: /dev
       type: bind
       options: [rbind, rw]
-    - source: tmpfs
+    # writable room for OpenRGB's config and HOME; Talos creates a mount's source on the host, so no tmpfs
+    - source: /var/lib/openrgb
       destination: /tmp
-      type: tmpfs
-      options: [nosuid, nodev, mode=1777]
+      type: bind
+      options: [rbind, rw]
 restart: untilSuccess
