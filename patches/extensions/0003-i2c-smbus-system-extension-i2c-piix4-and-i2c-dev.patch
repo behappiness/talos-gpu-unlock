@@ -1,0 +1,85 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Botond Lovasz <botilovasz@gmail.com>
+Date: Tue, 1 Dec 2026 23:37:28 +0100
+Subject: [PATCH] i2c-smbus system extension: i2c-piix4 and i2c-dev
+
+The modules from i2c-smbus-pkg, for OpenRGB on the DIMMs' SMBus.
+---
+ Makefile                             |  1 +
+ drivers/i2c-smbus/manifest.yaml.tmpl | 12 ++++++++++++
+ drivers/i2c-smbus/pkg.yaml           | 24 ++++++++++++++++++++++++
+ drivers/i2c-smbus/vars.yaml          |  3 +++
+ 4 files changed, 40 insertions(+)
+ create mode 100644 drivers/i2c-smbus/manifest.yaml.tmpl
+ create mode 100644 drivers/i2c-smbus/pkg.yaml
+ create mode 100644 drivers/i2c-smbus/vars.yaml
+
+diff --git a/Makefile b/Makefile
+index cd527f3..fb11e46 100644
+--- a/Makefile
++++ b/Makefile
+@@ -90,6 +90,7 @@ TARGETS += fuse3
+ TARGETS += gasket-driver
+ TARGETS += gpu-unlock
+ TARGETS += gpio-pinctrl
++TARGETS += i2c-smbus
+ TARGETS += glibc
+ TARGETS += gvisor
+ TARGETS += gvisor-debug
+diff --git a/drivers/i2c-smbus/manifest.yaml.tmpl b/drivers/i2c-smbus/manifest.yaml.tmpl
+new file mode 100644
+index 0000000..7284b45
+--- /dev/null
++++ b/drivers/i2c-smbus/manifest.yaml.tmpl
+@@ -0,0 +1,12 @@
++version: v1alpha1
++metadata:
++  name: i2c-smbus
++  version: "{{ .VERSION }}"
++  author: behappiness
++  description: |
++    [{{ .TIER }}] i2c-piix4 (AMD chipset SMBus) and i2c-dev (/dev/i2c-*) kernel modules built against a specific
++    Talos version; both are in-tree but off in the Talos kernel config. The modules are unsigned: needs the
++    kernel argument -module.sig_enforce.
++  compatibility:
++    talos:
++      version: ">= v1.14.0"
+diff --git a/drivers/i2c-smbus/pkg.yaml b/drivers/i2c-smbus/pkg.yaml
+new file mode 100644
+index 0000000..d3608f8
+--- /dev/null
++++ b/drivers/i2c-smbus/pkg.yaml
+@@ -0,0 +1,24 @@
++name: i2c-smbus
++variant: scratch
++shell: /bin/bash
++dependencies:
++  - stage: base
++  # The pkgs version for a particular release of Talos as defined in
++  # https://github.com/siderolabs/talos/blob/<talos version>/pkg/machinery/gendata/data/pkgs
++  - image: "{{ .BUILD_ARG_PKGS_PREFIX }}/i2c-smbus-pkg:{{ .BUILD_ARG_PKGS }}"
++steps:
++  - install:
++      - |
++        mkdir -p /rootfs/usr/lib
++        cp -R /usr/lib/modules /rootfs/usr/lib/
++    test:
++      - |
++        mkdir -p /extensions-validator-rootfs
++        cp -r /rootfs/ /extensions-validator-rootfs/rootfs
++        cp /pkg/manifest.yaml /extensions-validator-rootfs/manifest.yaml
++        /extensions-validator validate --rootfs=/extensions-validator-rootfs --pkg-name="${PKG_NAME}"
++finalize:
++  - from: /rootfs
++    to: /rootfs
++  - from: /pkg/manifest.yaml
++    to: /
+diff --git a/drivers/i2c-smbus/vars.yaml b/drivers/i2c-smbus/vars.yaml
+new file mode 100644
+index 0000000..1782cad
+--- /dev/null
++++ b/drivers/i2c-smbus/vars.yaml
+@@ -0,0 +1,3 @@
++# the build's inputs tag (talos-gpu-unlock)
++VERSION: "{{ .BUILD_ARG_ABBREV_TAG }}"
++TIER: "extra"

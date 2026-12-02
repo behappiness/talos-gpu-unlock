@@ -1,6 +1,7 @@
 # build: ghcr.io/<repo>/installer:<talos>-<inputs>, Talos at the pinned pkgs/extensions submodules plus
-# patches/, with gpu-unlock and NVIDIA's open modules carrying the P2P patch. The build cache lives in the
-# Actions cache, so only a Talos bump recompiles the kernel; an installer that exists is not rebuilt.
+# patches/, with gpu-unlock, NVIDIA's open modules carrying the P2P patch, the i2c-smbus modules and OpenRGB
+# (openrgb/). The build cache lives in GHCR (buildcache:<scope>), so only a Talos bump recompiles the kernel; an
+# installer that exists is not rebuilt.
 # watch (daily): .github/watch.sh opens a PR for each newer input (Talos, P2P driver, gpu-unlock).
 name: build
 
@@ -36,20 +37,26 @@ env:
 jobs:
   build:
     if: github.event_name != 'schedule' && !inputs.watch
-    runs-on: ubuntu-24.04
+    # The owner's runners (homelab k8s/arc-runners, 16 threads); a pull request from someone else's fork stays
+    # on GitHub's, since the homelab runner is privileged on the owner's node.
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-24.04' || 'homelab' }}
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: true
 
+      - name: Install what the homelab runner image lacks
+        if: runner.environment == 'self-hosted'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends make skopeo
+
       - name: Apply the patches
         id: base
         run: |
           # The extensions submodule sits on a Talos release tag; the shallow checkout has no tags.
           talos=$(git ls-remote --tags https://github.com/siderolabs/extensions.git | awk -v c="$(git -C extensions rev-parse HEAD)" '$1 == c {sub("refs/tags/", "", $2); sub(/\^\{\}$/, "", $2); print $2}')
-          # Names the inputs only (submodule pins and patches/), so a docs or CI change rebuilds nothing.
-          tag=$talos-$(git ls-tree HEAD pkgs extensions patches | git hash-object --stdin | cut -c1-10)
+          # Names the inputs only (submodule pins, patches/, openrgb/), so a docs or CI change rebuilds nothing.
+          tag=$talos-$(git ls-tree HEAD pkgs extensions patches openrgb | git hash-object --stdin | cut -c1-10)
           echo "talos=$talos" >> "$GITHUB_OUTPUT"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           if docker buildx imagetools inspect "$PREFIX/installer:$tag" > /dev/null 2>&1; then
@@ -63,40 +70,49 @@ jobs:
             git -C "$repo" am --3way "$PWD"/patches/"$repo"/*.patch
           done
 
-      # The kernel build tree and the images need more than the runner's free disk.
+      # The kernel build tree and the images need more than a GitHub runner's free disk.
       - name: Free disk space
-        if: steps.base.outputs.exists != 'true'
+        if: steps.base.outputs.exists != 'true' && runner.environment == 'github-hosted'
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
 
       - name: Log in to GHCR
         if: steps.base.outputs.exists != 'true'
         run: |
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker buildx create --use --name bldr > /dev/null
+          # No GC: the default keeps ~10% of the disk, less than the kernel build stage, so every make target
+          # after the first compiled the kernel again (three times per run).
+          docker buildx create --use --name bldr --buildkitd-flags "--oci-worker-gc=false" > /dev/null
 
-      # Exposes the Actions cache API to the buildx cache below.
-      - if: steps.base.outputs.exists != 'true'
-        uses: crazy-max/ghaction-github-runtime@04d248b84655b509d8c44dc1d6f990c879747487 # v4.0.0
-
-      # mode=max keeps the kernel-build stage, the one that takes hours.
+      # The build cache lives in GHCR, which every branch and PR reads (an Actions cache is per branch, so a PR
+      # recompiled the kernel the watcher's branch had cached); mode=max keeps the kernel-build stage, the one
+      # that takes hours.
       - name: Build the kernel modules
         if: steps.base.outputs.exists != 'true'
         env:
           TAG: ${{ steps.base.outputs.tag }}
         run: |
-          make -C pkgs gpu-unlock-pkg nvidia-open-gpu-kernel-modules-production-pkg \
+          make -C pkgs gpu-unlock-pkg i2c-smbus-pkg nvidia-open-gpu-kernel-modules-production-pkg \
             PLATFORM=linux/amd64 REGISTRY=ghcr.io USERNAME="$GITHUB_REPOSITORY" TAG="$TAG" PUSH=true \
-            CI_ARGS="--cache-from=type=gha,scope=pkgs --cache-to=type=gha,scope=pkgs,mode=max"
+            CI_ARGS="--cache-from=type=registry,ref=$PREFIX/buildcache:pkgs --cache-to=type=registry,ref=$PREFIX/buildcache:pkgs,mode=max,ignore-error=true"
 
       - name: Build the system extensions
         if: steps.base.outputs.exists != 'true'
         env:
           TAG: ${{ steps.base.outputs.tag }}
         run: |
-          make -C extensions gpu-unlock nvidia-open-gpu-kernel-modules-production nvidia-container-toolkit-production \
+          make -C extensions gpu-unlock i2c-smbus nvidia-open-gpu-kernel-modules-production nvidia-container-toolkit-production \
             PLATFORM=linux/amd64 REGISTRY=ghcr.io USERNAME="$GITHUB_REPOSITORY" ABBREV_TAG="$TAG" PUSH=true \
             PKGS_PREFIX="$PREFIX" PKGS="$TAG" \
-            CI_ARGS="--cache-from=type=gha,scope=extensions --cache-to=type=gha,scope=extensions,mode=max"
+            CI_ARGS="--cache-from=type=registry,ref=$PREFIX/buildcache:extensions --cache-to=type=registry,ref=$PREFIX/buildcache:extensions,mode=max,ignore-error=true"
+
+      - name: Build the OpenRGB extension
+        if: steps.base.outputs.exists != 'true'
+        env:
+          TAG: ${{ steps.base.outputs.tag }}
+        run: |
+          docker buildx build openrgb --platform linux/amd64 --push --tag "$PREFIX/openrgb:$TAG" \
+            --metadata-file openrgb.metadata.json \
+            --cache-from=type=registry,ref=$PREFIX/buildcache:openrgb --cache-to=type=registry,ref=$PREFIX/buildcache:openrgb,mode=max,ignore-error=true
 
       - name: Build the installer
         if: steps.base.outputs.exists != 'true'
@@ -110,11 +126,12 @@ jobs:
           for name in amd-ucode amdgpu iscsi-tools util-linux-tools; do
             args+=(--system-extension-image "$(grep -E "/$name:" official-digests)")
           done
-          for name in gpu-unlock nvidia-open-gpu-kernel-modules-production nvidia-container-toolkit-production; do
-            args+=(--system-extension-image "$(jq -r '"\(."image.name" | split(",")[0])@\(."containerimage.digest")"' "extensions/_out/$name.metadata.json")")
+          for metadata in extensions/_out/{gpu-unlock,i2c-smbus,nvidia-open-gpu-kernel-modules-production,nvidia-container-toolkit-production}.metadata.json openrgb.metadata.json; do
+            args+=(--system-extension-image "$(jq -r '"\(."image.name" | split(",")[0])@\(."containerimage.digest")"' "$metadata")")
           done
           # module.sig_enforce: Talos's default; our modules are unsigned (CONFIG_MODULE_SIG_FORCE is off).
-          docker run --rm -v "$PWD/_out:/out" -v "$HOME/.docker/config.json:/root/.docker/config.json:ro" \
+          # Every image it pulls is public. Under Docker-in-Docker only the work directory is shared with dockerd.
+          docker run --rm -v "$PWD/_out:/out" \
             "ghcr.io/siderolabs/imager:$TALOS" installer --arch amd64 "${args[@]}" \
             --extra-kernel-arg amd_iommu=on --extra-kernel-arg iommu=pt --extra-kernel-arg=-module.sig_enforce
           skopeo copy --quiet docker-archive:_out/installer-amd64.tar "docker://$PREFIX/installer:$TAG"

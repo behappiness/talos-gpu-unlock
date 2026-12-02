@@ -1,0 +1,24 @@
+name: openrgb
+depends:
+  - configuration: true # OPENRGB_ARGS comes from the machine's ExtensionServiceConfig
+  - path: /sys/module/i2c_dev
+  - path: /sys/module/i2c_piix4
+container:
+  entrypoint: /bin/sh
+  args:
+    - -c
+    # OPENRGB_ARGS may quote device names with spaces
+    - eval "set -- $OPENRGB_ARGS" && exec openrgb --noautoconnect --config /tmp/openrgb "$@"
+  environment:
+    - HOME=/tmp
+    - QT_QPA_PLATFORM=offscreen # no display
+  mounts:
+    - source: /dev
+      destination: /dev
+      type: bind
+      options: [rbind, rw]
+    - source: tmpfs
+      destination: /tmp
+      type: tmpfs
+      options: [nosuid, nodev, mode=1777]
+restart: untilSuccess
