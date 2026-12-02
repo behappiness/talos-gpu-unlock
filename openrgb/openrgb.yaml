@@ -8,7 +8,7 @@ container:
   args:
     - -c
     # OPENRGB_ARGS may quote device names with spaces
-    - eval "set -- $OPENRGB_ARGS" && exec openrgb --noautoconnect --config /tmp/openrgb "$@"
+    - eval "set -- $OPENRGB_ARGS" && exec openrgb --noautoconnect --config /tmp "$@"
   environment:
     - HOME=/tmp
     - QT_QPA_PLATFORM=offscreen # no display

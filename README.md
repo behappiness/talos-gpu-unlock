@@ -37,7 +37,7 @@ OpenRGB is not a patch: it is our own extension in `openrgb/`, an ordinary image
 (`manifest.yaml`, `rootfs/`). Talos has no libraries for a Qt program, so the service carries its own Debian
 userland under `/usr/local/lib/containers/openrgb`. Talos runs extension services with every device allowed;
 the service binds `/dev`, waits for `i2c_dev` and `i2c_piix4` and for its configuration, runs
-`openrgb --noautoconnect --config /tmp/openrgb $OPENRGB_ARGS` and stops once it succeeds. The arguments come
+`openrgb --noautoconnect --config /tmp $OPENRGB_ARGS` and stops once it succeeds. The arguments come
 from the machine config:
 
 ```yaml
@@ -45,7 +45,7 @@ apiVersion: v1alpha1
 kind: ExtensionServiceConfig
 name: openrgb
 environment:
-  - OPENRGB_ARGS=-d "<device name from --list-devices>" -m off
+  - OPENRGB_ARGS=-d 0 -m off -d 1 -m off # indices from --list-devices: both DIMMs are "ENE DRAM"
 ```
 
 Every pinned value lives in a `vars.yaml` that the patches add next to the package (bldr lets the deepest
