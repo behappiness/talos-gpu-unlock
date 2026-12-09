@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: behappiness <botilovasz@gmail.com>
 Date: Tue, 1 Dec 2026 13:35:08 +0100
-Subject: [PATCH 2/2] gpu-unlock-pkg: GeForce tensor unlock module and firmware
+Subject: [PATCH 2/3] gpu-unlock-pkg: GeForce tensor unlock module and firmware
 
 Zagitta/gpu-unlock built against the Talos kernel, plus the firmware its Makefile extracts from NVIDIA 610.43.03. The module is unsigned, like any out-of-tree module built outside Talos's own pipeline.
 ---

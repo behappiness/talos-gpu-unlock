@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Botond Lovasz <botilovasz@gmail.com>
 Date: Tue, 1 Dec 2026 23:37:15 +0100
-Subject: [PATCH] i2c-smbus-pkg: i2c-piix4 and i2c-dev as modules
+Subject: [PATCH 3/3] i2c-smbus-pkg: i2c-piix4 and i2c-dev as modules
 
 Both drivers are in-tree but off in the Talos kernel config. Built from
 the same kernel source, so OpenRGB can reach the DIMMs' RGB controllers
