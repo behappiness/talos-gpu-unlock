@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Botond Lovasz <botilovasz@gmail.com>
 Date: Tue, 1 Dec 2026 23:37:28 +0100
-Subject: [PATCH] i2c-smbus system extension: i2c-piix4 and i2c-dev
+Subject: [PATCH 3/3] i2c-smbus system extension: i2c-piix4 and i2c-dev
 
 The modules from i2c-smbus-pkg, for OpenRGB on the DIMMs' SMBus.
 ---
@@ -15,10 +15,10 @@ The modules from i2c-smbus-pkg, for OpenRGB on the DIMMs' SMBus.
  create mode 100644 drivers/i2c-smbus/vars.yaml
 
 diff --git a/Makefile b/Makefile
-index cd527f3..fb11e46 100644
+index bb1309c..cb82a52 100644
 --- a/Makefile
 +++ b/Makefile
-@@ -90,6 +90,7 @@ TARGETS += fuse3
+@@ -91,6 +91,7 @@ TARGETS += fuse3
  TARGETS += gasket-driver
  TARGETS += gpu-unlock
  TARGETS += gpio-pinctrl
