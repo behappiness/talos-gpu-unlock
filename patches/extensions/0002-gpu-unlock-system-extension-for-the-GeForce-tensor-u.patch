@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: behappiness <botilovasz@gmail.com>
 Date: Tue, 1 Dec 2026 13:35:22 +0100
-Subject: [PATCH 2/2] gpu-unlock: system extension for the GeForce tensor
+Subject: [PATCH 2/3] gpu-unlock: system extension for the GeForce tensor
  unlock
 
 Ships gpu-unlock-pkg (module in extras/, firmware under /usr/lib/firmware/gpu-unlock). Loaded with targets= it unlocks the cards before nvidia binds them; the module is unsigned, so the image needs -module.sig_enforce.
@@ -16,10 +16,10 @@ Ships gpu-unlock-pkg (module in extras/, firmware under /usr/lib/firmware/gpu-un
  create mode 100644 drivers/gpu-unlock/vars.yaml
 
 diff --git a/Makefile b/Makefile
-index eaf16f4..cd527f3 100644
+index 1ed310e..bb1309c 100644
 --- a/Makefile
 +++ b/Makefile
-@@ -88,6 +88,7 @@ TARGETS += dvb-m88ds3103
+@@ -89,6 +89,7 @@ TARGETS += dvb-m88ds3103
  TARGETS += ecr-credential-provider
  TARGETS += fuse3
  TARGETS += gasket-driver
