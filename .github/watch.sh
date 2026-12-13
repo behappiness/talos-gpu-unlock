@@ -53,16 +53,17 @@ fresh() {
   git submodule update --quiet --init
 }
 
-# Commits, pushes the branch and opens the PR, unless that branch is already pending.
+# Commits, pushes the branch and opens the PR, unless a PR for that branch exists. A branch without one is
+# a proposal a failed run left half done, so it is pushed again.
 propose() {
   local branch=$1 title=$2 body=$3
-  if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
+  if gh pr list --head "$branch" --state all --json number --jq '.[0].number' | grep -q .; then
     echo "$branch is already proposed"
     return
   fi
   git add -A
   git commit --quiet -m "$title" -m "$body"
-  git push --quiet origin "HEAD:$branch"
+  git push --quiet --force origin "HEAD:$branch"
   gh pr create --head "$branch" --base "$GITHUB_REF_NAME" --title "$title" --body "$body"
 }
 
