@@ -16,7 +16,7 @@ Ships gpu-unlock-pkg (module in extras/, firmware under /usr/lib/firmware/gpu-un
  create mode 100644 drivers/gpu-unlock/vars.yaml
 
 diff --git a/Makefile b/Makefile
-index 1ed310e..bb1309c 100644
+index d2f02df..9e90b5c 100644
 --- a/Makefile
 +++ b/Makefile
 @@ -89,6 +89,7 @@ TARGETS += dvb-m88ds3103
