@@ -13,17 +13,17 @@ Zagitta/gpu-unlock built against the Talos kernel, plus the firmware its Makefil
  create mode 100644 gpu-unlock/vars.yaml
 
 diff --git a/Makefile b/Makefile
-index 7b7ff5e..697c1f7 100644
+index b2ad6b2..adc6eca 100644
 --- a/Makefile
 +++ b/Makefile
-@@ -136,6 +136,7 @@ TARGETS += kernel
+@@ -138,6 +138,7 @@ TARGETS += aws-neuron-driver-pkg
  TARGETS += drbd-pkg
  TARGETS += ena-pkg
  TARGETS += gasket-driver-pkg
 +TARGETS += gpu-unlock-pkg
- TARGETS += hailort-pkg
+ TARGETS += hailort-v4-pkg
+ TARGETS += hailort-v5-pkg
  TARGETS += mellanox-mstflint-pkg
- TARGETS += nvidia-open-gpu-kernel-modules-lts-pkg
 diff --git a/gpu-unlock/pkg.yaml b/gpu-unlock/pkg.yaml
 new file mode 100644
 index 0000000..d553261

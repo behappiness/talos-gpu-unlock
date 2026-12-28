@@ -13,17 +13,17 @@ on the AMD chipset's SMBus.
  create mode 100644 i2c-smbus/pkg.yaml
 
 diff --git a/Makefile b/Makefile
-index 697c1f7..dd7421d 100644
+index adc6eca..cbd4e68 100644
 --- a/Makefile
 +++ b/Makefile
-@@ -138,6 +138,7 @@ TARGETS += ena-pkg
- TARGETS += gasket-driver-pkg
+@@ -141,6 +141,7 @@ TARGETS += gasket-driver-pkg
  TARGETS += gpu-unlock-pkg
- TARGETS += hailort-pkg
+ TARGETS += hailort-v4-pkg
+ TARGETS += hailort-v5-pkg
 +TARGETS += i2c-smbus-pkg
  TARGETS += mellanox-mstflint-pkg
  TARGETS += nvidia-open-gpu-kernel-modules-lts-pkg
- TARGETS += nvidia-open-gpu-kernel-modules-production-pkg
+ TARGETS += nvidia-open-gpu-kernel-modules-new-feature-pkg
 diff --git a/i2c-smbus/pkg.yaml b/i2c-smbus/pkg.yaml
 new file mode 100644
 index 0000000..edb51d6
