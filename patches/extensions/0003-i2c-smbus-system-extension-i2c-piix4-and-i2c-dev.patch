@@ -15,10 +15,10 @@ The modules from i2c-smbus-pkg, for OpenRGB on the DIMMs' SMBus.
  create mode 100644 drivers/i2c-smbus/vars.yaml
 
 diff --git a/Makefile b/Makefile
-index bb1309c..cb82a52 100644
+index 993a6bb..eb06e17 100644
 --- a/Makefile
 +++ b/Makefile
-@@ -91,6 +91,7 @@ TARGETS += fuse3
+@@ -98,6 +98,7 @@ TARGETS += fuse3
  TARGETS += gasket-driver
  TARGETS += gpu-unlock
  TARGETS += gpio-pinctrl
